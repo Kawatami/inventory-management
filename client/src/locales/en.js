@@ -6,8 +6,19 @@ export default {
     orders: 'Orders',
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
+    reports: 'Reports',
+    restocking: 'Restocking',
     companyName: 'Catalyst Components',
-    subtitle: 'Inventory Management System'
+    subtitle: 'Inventory Management System',
+    groups: {
+      operations: 'Operations',
+      insights: 'Insights'
+    },
+    collapse: 'Collapse sidebar',
+    expand: 'Expand sidebar',
+    openMenu: 'Open menu',
+    closeMenu: 'Close menu',
+    mainNavigation: 'Main navigation'
   },
 
   // Dashboard
@@ -102,10 +113,53 @@ export default {
   },
 
   // Orders
+  restocking: {
+    title: 'Restocking',
+    description: 'Choose a budget and review the recommended restock order',
+    budget: 'Budget',
+    recommendedTotal: 'Recommended Total',
+    remaining: 'Remaining',
+    items: 'Items',
+    table: {
+      sku: 'SKU',
+      item: 'Item',
+      trend: 'Trend',
+      quantity: 'Qty',
+      unitCost: 'Unit Cost',
+      lineTotal: 'Line Total',
+      leadTime: 'Lead Time (days)'
+    },
+    partial: 'Partial',
+    placeOrder: 'Place Order',
+    placing: 'Placing order...',
+    orderPlaced: 'Order {number} placed: {total}, expected delivery {date}.',
+    viewOrders: 'View orders',
+    noItems: 'No items fit within this budget. Increase the budget to see recommendations.',
+    filtersNote: 'Global filters do not apply to restocking.',
+    error: 'Failed to load restocking recommendations'
+  },
+
   orders: {
     title: 'Orders',
     description: 'View and manage customer orders',
     allOrders: 'All Orders',
+    submittedOrders: {
+      title: 'Submitted Orders',
+      empty: 'No restock orders have been submitted yet.',
+      createOne: 'Create a restock order',
+      filtersNote: 'Global filters do not apply to this section.',
+      leadTime: '{count} days',
+      leadTimeOne: '{count} day',
+      table: {
+        orderNumber: 'Order #',
+        orderDate: 'Order Date',
+        items: 'Items',
+        total: 'Total',
+        leadTime: 'Lead Time',
+        expectedDelivery: 'Expected Delivery',
+        status: 'Status'
+      }
+    },
     totalOrders: 'Total Orders',
     totalRevenue: 'Total Revenue',
     avgOrderValue: 'Avg Order Value',
@@ -201,6 +255,7 @@ export default {
   // Statuses
   status: {
     delivered: 'Delivered',
+    submitted: 'Submitted',
     shipped: 'Shipped',
     processing: 'Processing',
     backordered: 'Backordered',
