@@ -6,6 +6,7 @@ export default {
     orders: '注文',
     finance: '財務',
     demandForecast: '需要予測',
+    restocking: '補充発注',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム'
   },
@@ -102,10 +103,53 @@ export default {
   },
 
   // Orders
+  restocking: {
+    title: '補充発注',
+    description: '予算を選択して、推奨される補充注文を確認します',
+    budget: '予算',
+    recommendedTotal: '推奨合計',
+    remaining: '残予算',
+    items: '品目数',
+    table: {
+      sku: 'SKU',
+      item: '品目',
+      trend: 'トレンド',
+      quantity: '数量',
+      unitCost: '単価',
+      lineTotal: '小計',
+      leadTime: 'リードタイム（日）'
+    },
+    partial: '一部のみ',
+    placeOrder: '注文する',
+    placing: '注文中...',
+    orderPlaced: '注文 {number} を受け付けました。合計 {total}、配達予定日 {date}。',
+    viewOrders: '注文を表示',
+    noItems: 'この予算で購入できる品目はありません。予算を増やしてください。',
+    filtersNote: 'グローバルフィルターは補充発注には適用されません。',
+    error: '補充の推奨を読み込めませんでした'
+  },
+
   orders: {
     title: '注文',
     description: '顧客注文の表示と管理',
     allOrders: 'すべての注文',
+    submittedOrders: {
+      title: '発注済みの注文',
+      empty: '補充注文はまだ送信されていません。',
+      createOne: '補充注文を作成する',
+      filtersNote: 'グローバルフィルターはこのセクションには適用されません。',
+      leadTime: '{count}日',
+      leadTimeOne: '{count}日',
+      table: {
+        orderNumber: '注文番号',
+        orderDate: '注文日',
+        items: '品目',
+        total: '合計',
+        leadTime: 'リードタイム',
+        expectedDelivery: '予定配達日',
+        status: 'ステータス'
+      }
+    },
     totalOrders: '総注文数',
     totalRevenue: '総収益',
     avgOrderValue: '平均注文額',
@@ -201,6 +245,7 @@ export default {
   // Statuses
   status: {
     delivered: '配達済み',
+    submitted: '送信済み',
     shipped: '出荷済み',
     processing: '処理中',
     backordered: 'バックオーダー',
