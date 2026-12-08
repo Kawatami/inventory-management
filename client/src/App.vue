@@ -1,45 +1,42 @@
 <template>
-  <div class="app">
-    <header class="top-nav">
-      <div class="nav-container">
-        <div class="logo">
-          <h1>{{ t('nav.companyName') }}</h1>
-          <span class="subtitle">{{ t('nav.subtitle') }}</span>
+  <div :class="['app-shell', { 'is-collapsed': isCollapsed, 'is-mobile': isMobile }]">
+    <AppSidebar
+      :groups="navGroups"
+      :brand-name="t('nav.companyName')"
+      :brand-subtitle="t('nav.subtitle')"
+      :nav-label="t('nav.mainNavigation')"
+      :collapse-label="t('nav.collapse')"
+      :expand-label="t('nav.expand')"
+      :close-label="t('nav.closeMenu')"
+    />
+
+    <div class="app-main">
+      <header class="app-topbar">
+        <button
+          v-if="isMobile"
+          type="button"
+          class="topbar-icon-btn"
+          :aria-label="t('nav.openMenu')"
+          :aria-expanded="drawerOpen ? 'true' : 'false'"
+          aria-controls="app-sidebar"
+          @click="openDrawer"
+        >
+          <AppIcon name="menu" />
+        </button>
+        <span class="topbar-title">{{ currentTitle }}</span>
+        <div class="topbar-actions">
+          <LanguageSwitcher />
+          <ProfileMenu
+            @show-profile-details="showProfileDetails = true"
+            @show-tasks="showTasks = true"
+          />
         </div>
-        <nav class="nav-tabs">
-          <router-link to="/" :class="{ active: $route.path === '/' }">
-            {{ t('nav.overview') }}
-          </router-link>
-          <router-link to="/inventory" :class="{ active: $route.path === '/inventory' }">
-            {{ t('nav.inventory') }}
-          </router-link>
-          <router-link to="/orders" :class="{ active: $route.path === '/orders' }">
-            {{ t('nav.orders') }}
-          </router-link>
-          <router-link to="/spending" :class="{ active: $route.path === '/spending' }">
-            {{ t('nav.finance') }}
-          </router-link>
-          <router-link to="/demand" :class="{ active: $route.path === '/demand' }">
-            {{ t('nav.demandForecast') }}
-          </router-link>
-          <router-link to="/restocking" :class="{ active: $route.path === '/restocking' }">
-            {{ t('nav.restocking') }}
-          </router-link>
-          <router-link to="/reports" :class="{ active: $route.path === '/reports' }">
-            Reports
-          </router-link>
-        </nav>
-        <LanguageSwitcher />
-        <ProfileMenu
-          @show-profile-details="showProfileDetails = true"
-          @show-tasks="showTasks = true"
-        />
-      </div>
-    </header>
-    <FilterBar />
-    <main class="main-content">
-      <router-view />
-    </main>
+      </header>
+      <FilterBar />
+      <main class="main-content">
+        <router-view />
+      </main>
+    </div>
 
     <ProfileDetailsModal
       :is-open="showProfileDetails"
@@ -58,7 +55,8 @@
 </template>
 
 <script>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { api } from './api'
 import { useAuth } from './composables/useAuth'
 import { useI18n } from './composables/useI18n'
@@ -67,6 +65,9 @@ import ProfileMenu from './components/ProfileMenu.vue'
 import ProfileDetailsModal from './components/ProfileDetailsModal.vue'
 import TasksModal from './components/TasksModal.vue'
 import LanguageSwitcher from './components/LanguageSwitcher.vue'
+import AppSidebar from './components/AppSidebar.vue'
+import AppIcon from './components/AppIcon.vue'
+import { useSidebar } from './composables/useSidebar'
 
 export default {
   name: 'App',
@@ -75,11 +76,42 @@ export default {
     ProfileMenu,
     ProfileDetailsModal,
     TasksModal,
-    LanguageSwitcher
+    LanguageSwitcher,
+    AppSidebar,
+    AppIcon
   },
   setup() {
     const { currentUser } = useAuth()
     const { t } = useI18n()
+    const route = useRoute()
+    const { isCollapsed, isMobile, drawerOpen, openDrawer, closeDrawer } = useSidebar()
+
+    // The drawer should get out of the way as soon as the user navigates
+    watch(() => route.fullPath, closeDrawer)
+
+    // computed so labels re-translate when the locale changes
+    const navGroups = computed(() => [
+      { id: 'main', items: [
+        { to: '/', label: t('nav.overview'), icon: 'dashboard', exact: true }
+      ] },
+      { id: 'operations', label: t('nav.groups.operations'), items: [
+        { to: '/inventory', label: t('nav.inventory'), icon: 'inventory' },
+        { to: '/orders', label: t('nav.orders'), icon: 'orders' },
+        { to: '/restocking', label: t('nav.restocking'), icon: 'truck' }
+      ] },
+      { id: 'insights', label: t('nav.groups.insights'), items: [
+        { to: '/demand', label: t('nav.demandForecast'), icon: 'trending' },
+        { to: '/spending', label: t('nav.finance'), icon: 'finance' },
+        { to: '/reports', label: t('nav.reports'), icon: 'reports' }
+      ] }
+    ])
+
+    // Top bar title: label of the nav item for the current route ("/" only matches exactly)
+    const currentTitle = computed(() => {
+      const items = navGroups.value.flatMap(g => g.items)
+      const match = items.find(i => i.exact ? route.path === i.to : route.path.startsWith(i.to))
+      return match ? match.label : ''
+    })
     const showProfileDetails = ref(false)
     const showTasks = ref(false)
     const apiTasks = ref([])
@@ -153,6 +185,12 @@ export default {
 
     return {
       t,
+      navGroups,
+      currentTitle,
+      isCollapsed,
+      isMobile,
+      drawerOpen,
+      openDrawer,
       showProfileDetails,
       showTasks,
       tasks,
@@ -164,326 +202,368 @@ export default {
 }
 </script>
 
+
 <style>
-* {
-  margin: 0;
-  padding: 0;
+/* Design tokens: dark slate sidebar, compact density. Colors reference slate palette from CLAUDE.md. */
+:root {
+  /* Spacing: 4px scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
+  --shadow-lg: 0 24px 48px -12px rgba(15, 23, 42, 0.28);
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+               "Helvetica Neue", Arial, "Noto Sans", "Noto Sans JP", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-2xl: 30px;
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1f5f9;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+  --color-text: #0f172a;
+  --color-text-muted: #64748b;
+  --color-text-subtle: #94a3b8;
+
+  --color-accent: #2563eb;
+  --color-accent-hover: #1d4ed8;
+  --color-accent-soft: #eff6ff;
+
+  --color-success: #16a34a;  --color-success-soft: #f0fdf4;  --color-success-text: #15803d;
+  --color-warning: #d97706;  --color-warning-soft: #fffbeb;  --color-warning-text: #b45309;
+  --color-danger:  #dc2626;  --color-danger-soft:  #fef2f2;  --color-danger-text:  #b91c1c;
+  --color-info:    #2563eb;  --color-info-soft:    #eff6ff;  --color-info-text:    #1d4ed8;
+
+  --sidebar-bg: #0f172a;
+  --sidebar-border: #1e293b;
+  --sidebar-text: #cbd5e1;
+  --sidebar-text-muted: #64748b;
+  --sidebar-hover-bg: #1e293b;
+  --sidebar-active-bg: rgba(59, 130, 246, 0.16);
+  --sidebar-active-text: #ffffff;
+  --sidebar-indicator: #3b82f6;
+  --sidebar-w-expanded: 240px;
+  --sidebar-w-collapsed: 68px;
+  --topbar-h: 56px;
+
+  /* Density: compact */
+  --page-padding: var(--space-6);
+  --card-padding: var(--space-4);
+  --grid-gap: var(--space-3);
+  --section-gap: var(--space-6);
+  --table-row-h: 40px;
+  --table-cell-px: var(--space-3);
+  --control-h: 32px;
+
+  --dur: 200ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Filter bar sits between topbar and sidebar-level overlays */
+  --z-filterbar: 25;
+  --z-topbar: 30;
+  --z-sidebar: 40;
+  --z-backdrop: 45;
+  --z-drawer: 50;
+  --z-dropdown: 60;
+  --z-modal: 100;
+  --z-toast: 120;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0ms; }
+}
+
+*, *::before, *::after {
   box-sizing: border-box;
 }
 
+* {
+  margin: 0;
+  padding: 0;
+}
+
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-  background: #f8fafc;
-  color: #1e293b;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  background: var(--color-bg);
+  color: var(--color-text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-.app {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }
 
-.top-nav {
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+/* Shell layout */
+.app-shell {
+  --sidebar-w: var(--sidebar-w-expanded);
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  min-height: 100vh;
+  transition: grid-template-columns var(--dur) var(--ease);
+}
+.app-shell.is-collapsed { --sidebar-w: var(--sidebar-w-collapsed); }
+/* On mobile the sidebar is fixed/off-canvas, so content takes the full width */
+.app-shell.is-mobile { grid-template-columns: minmax(0, 1fr); }
+
+/* min-width: 0 stops wide tables from stretching the grid */
+.app-main { min-width: 0; display: flex; flex-direction: column; }
+
+.app-topbar {
   position: sticky;
   top: 0;
-  z-index: 100;
-}
-
-.nav-container {
-  max-width: 1600px;
-  margin: 0 auto;
+  z-index: var(--z-topbar);
   display: flex;
   align-items: center;
-  padding: 0 2rem;
-  height: 70px;
+  gap: var(--space-3);
+  height: var(--topbar-h);
+  padding: 0 var(--page-padding);
+  background: rgba(248, 250, 252, 0.85);
+  backdrop-filter: saturate(180%) blur(8px);
+  border-bottom: 1px solid var(--color-border);
 }
-
-.nav-container > .nav-tabs {
-  margin-left: auto;
-  margin-right: 1rem;
+.topbar-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-
-.nav-container > .language-switcher {
-  margin-right: 1rem;
+.topbar-actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+.topbar-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-left: calc(var(--space-2) * -1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
 }
-
-.logo {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-}
-
-.logo h1 {
-  font-size: 1.375rem;
-  font-weight: 700;
-  color: #0f172a;
-  letter-spacing: -0.025em;
-}
-
-.subtitle {
-  font-size: 0.813rem;
-  color: #64748b;
-  font-weight: 400;
-  padding-left: 0.75rem;
-  border-left: 1px solid #e2e8f0;
-}
-
-.nav-tabs {
-  display: flex;
-  gap: 0.25rem;
-}
-
-.nav-tabs a {
-  padding: 0.625rem 1.25rem;
-  color: #64748b;
-  text-decoration: none;
-  font-weight: 500;
-  font-size: 0.938rem;
-  border-radius: 6px;
-  transition: all 0.2s ease;
-  position: relative;
-}
-
-.nav-tabs a:hover {
-  color: #0f172a;
-  background: #f1f5f9;
-}
-
-.nav-tabs a.active {
-  color: #2563eb;
-  background: #eff6ff;
-}
-
-.nav-tabs a.active::after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: #2563eb;
-}
+.topbar-icon-btn:hover { background: var(--color-surface-muted); }
 
 .main-content {
   flex: 1;
-  max-width: 1600px;
   width: 100%;
-  margin: 0 auto;
-  padding: 1.5rem 2rem;
+  padding: var(--page-padding);
+}
+@media (max-width: 767px) {
+  :root { --page-padding: var(--space-4); }
 }
 
+h1, h2, h3, h4 { line-height: var(--leading-tight); }
+
+/* Page header */
 .page-header {
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--section-gap);
 }
-
 .page-header h2 {
-  font-size: 1.875rem;
-  font-weight: 700;
-  color: #0f172a;
-  margin-bottom: 0.375rem;
-  letter-spacing: -0.025em;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--color-text);
+  letter-spacing: -0.01em;
 }
-
 .page-header p {
-  color: #64748b;
-  font-size: 0.938rem;
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 
+/* KPI tiles */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 1.25rem;
-  margin-bottom: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--grid-gap);
+  margin-bottom: var(--section-gap);
 }
-
 .stat-card {
-  background: white;
-  padding: 1.25rem;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  transition: all 0.2s ease;
+  position: relative;
+  background: var(--color-surface);
+  padding: var(--card-padding);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
 }
-
 .stat-card:hover {
-  border-color: #cbd5e1;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-md);
 }
+/* Status accent bar */
+.stat-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--stat-accent, transparent);
+}
+.stat-card.success { --stat-accent: var(--color-success); }
+.stat-card.warning { --stat-accent: var(--color-warning); }
+.stat-card.danger  { --stat-accent: var(--color-danger); }
+.stat-card.info    { --stat-accent: var(--color-info); }
 
 .stat-label {
-  color: #64748b;
-  font-size: 0.875rem;
-  font-weight: 600;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-bottom: 0.625rem;
+  letter-spacing: 0.05em;
 }
-
 .stat-value {
-  font-size: 2.25rem;
-  font-weight: 700;
-  color: #0f172a;
-  letter-spacing: -0.025em;
+  margin-top: var(--space-1);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  color: var(--color-text);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
+/* Values keep the neutral color; the accent bar carries the status */
 
-.stat-card.warning .stat-value {
-  color: #ea580c;
-}
-
-.stat-card.success .stat-value {
-  color: #059669;
-}
-
-.stat-card.danger .stat-value {
-  color: #dc2626;
-}
-
-.stat-card.info .stat-value {
-  color: #2563eb;
-}
-
+/* Cards */
 .card {
-  background: white;
-  border-radius: 10px;
-  padding: 1.25rem;
-  border: 1px solid #e2e8f0;
-  margin-bottom: 1.25rem;
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  padding: var(--card-padding);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: var(--grid-gap);
 }
-
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 1rem;
-  padding-bottom: 0.875rem;
-  border-bottom: 1px solid #e2e8f0;
+  gap: var(--space-3);
+  margin: calc(var(--card-padding) * -1) calc(var(--card-padding) * -1) var(--card-padding);
+  padding: var(--space-3) var(--card-padding);
+  border-bottom: 1px solid var(--color-border);
 }
-
 .card-title {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #0f172a;
-  letter-spacing: -0.025em;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--color-text);
 }
 
+/* Tables */
 .table-container {
   overflow-x: auto;
 }
-
 table {
   width: 100%;
   border-collapse: collapse;
+  font-size: var(--text-sm);
 }
-
 thead {
-  background: #f8fafc;
-  border-top: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--color-surface-muted);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
 }
-
 th {
   text-align: left;
-  padding: 0.5rem 0.75rem;
+  height: 36px;
+  padding: 0 var(--table-cell-px);
   font-weight: 600;
-  color: #475569;
-  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
-
 td {
-  padding: 0.5rem 0.75rem;
-  border-top: 1px solid #f1f5f9;
-  color: #334155;
-  font-size: 0.875rem;
+  /* height acts as a minimum on table cells, so wrapped content still grows the row */
+  height: var(--table-row-h);
+  padding: 0 var(--table-cell-px);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
-
+tbody tr:first-child td { border-top: none; }
 tbody tr {
-  transition: background-color 0.15s ease;
+  transition: background-color var(--dur) var(--ease);
 }
-
 tbody tr:hover {
-  background: #f8fafc;
+  background: var(--color-surface-muted);
 }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
+/* Badges: soft background, strong text, pill shape */
 .badge {
-  display: inline-block;
-  padding: 0.313rem 0.75rem;
-  border-radius: 6px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.025em;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 22px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
 }
+.badge.success,
+.badge.increasing { background: var(--color-success-soft); color: var(--color-success-text); }
+.badge.warning,
+.badge.medium     { background: var(--color-warning-soft); color: var(--color-warning-text); }
+.badge.danger,
+.badge.decreasing,
+.badge.high       { background: var(--color-danger-soft);  color: var(--color-danger-text); }
+.badge.info,
+.badge.low        { background: var(--color-info-soft);    color: var(--color-info-text); }
+.badge.stable     { background: var(--color-surface-muted); color: var(--color-text-muted); }
 
-.badge.success {
-  background: #d1fae5;
-  color: #065f46;
-}
-
-.badge.warning {
-  background: #fed7aa;
-  color: #92400e;
-}
-
-.badge.danger {
-  background: #fecaca;
-  color: #991b1b;
-}
-
-.badge.info {
-  background: #dbeafe;
-  color: #1e40af;
-}
-
-.badge.increasing {
-  background: #d1fae5;
-  color: #065f46;
-}
-
-.badge.decreasing {
-  background: #fecaca;
-  color: #991b1b;
-}
-
-.badge.stable {
-  background: #e0e7ff;
-  color: #3730a3;
-}
-
-.badge.high {
-  background: #fecaca;
-  color: #991b1b;
-}
-
-.badge.medium {
-  background: #fed7aa;
-  color: #92400e;
-}
-
-.badge.low {
-  background: #dbeafe;
-  color: #1e40af;
-}
-
+/* States */
 .loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 160px;
+  padding: var(--space-8);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
   text-align: center;
-  padding: 3rem;
-  color: #64748b;
-  font-size: 0.938rem;
 }
-
 .error {
-  background: #fef2f2;
+  background: var(--color-danger-soft);
   border: 1px solid #fecaca;
-  color: #991b1b;
-  padding: 1rem;
-  border-radius: 8px;
-  margin: 1rem 0;
-  font-size: 0.938rem;
+  color: var(--color-danger-text);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  margin: var(--space-4) 0;
+  font-size: var(--text-sm);
 }
 </style>
